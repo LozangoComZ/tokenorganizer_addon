@@ -17,14 +17,43 @@
     statusElement.textContent = message;
   }
 
-  async function callMacro(name, options = {}) {
-    const url = `lib://${NAMESPACE}/macro/${name}`;
-    const response = await fetch(url, options);
-    if (!response.ok) {
-      throw new Error(`${name}: MapTool respondeu HTTP ${response.status}`);
+  
+async function callMacro(name, options = {}) {
+    if (typeof name !== "string" || !name.trim()) {
+        throw new TypeError("O nome da macro deve ser uma string não vazia.");
     }
-    return response.text();
-  }
+
+    if (typeof NAMESPACE !== "string" || !NAMESPACE.trim()) {
+        throw new Error("NAMESPACE não está definido corretamente.");
+    }
+
+    const url = `macro:${name}@lib:${NAMESPACE}`;
+
+    let response;
+
+    try {
+        response = await fetch(url, {
+            method: "POST",
+            ...options
+        });
+    } catch (error) {
+        throw new Error(
+            `Falha ao executar a macro "${name}": ${error.message}`,
+            { cause: error }
+        );
+    }
+
+    const result = await response.text();
+
+    if (!response.ok) {
+        throw new Error(
+            `Macro "${name}" falhou: HTTP ${response.status} - ${result}`
+        );
+    }
+
+    return result;
+}
+
 
   function createTokenButton(token) {
     const button = document.createElement("button");
