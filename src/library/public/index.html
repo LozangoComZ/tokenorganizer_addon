@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Token Organizer POC</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Token Organizer</h1>
+      <p>Prova de conceito · MapTool 1.18.9</p>
+    </div>
+    <button id="refresh" type="button">Atualizar</button>
+  </header>
+
+  <div id="status" role="status">Carregando tokens…</div>
+  <main id="layers"></main>
+  <footer>
+    Clique em um token para solicitar sua seleção no editor do MapTool.
+    <br>Esta versão não implementa seleção múltipla, grupos ou sincronização reversa.
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>
