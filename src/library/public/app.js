@@ -164,7 +164,19 @@
     if (selectedTokenIds.has(token.id)) {
       button.classList.add("selected");
     }
-    button.addEventListener("click", event => selectToken(token.id, event));
+    button.addEventListener("click", async event => {
+      selectToken(token.id, event);
+      try {
+        await callMacro("SelectToken", {
+          method: "POST",
+          body: token.id
+        });
+        setStatus(`Token "${token.name || token.id}" selecionado no editor.`);
+      } catch (error) {
+        console.error(error);
+        setStatus(`Falha ao selecionar "${token.name || token.id}": ${error.message}`);
+      }
+    });
     tokenButtons.set(token.id, button);
     return button;
   }

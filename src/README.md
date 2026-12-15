@@ -7,6 +7,7 @@ Protótipo mínimo de uma Add-on Library para MapTool.
 - Consulta os tokens do mapa atual.
 - Exibe **TOKENS** e os grupos em uma lista vertical; cada cabeçalho expande ou recolhe os tokens abaixo dele.
 - Mantém seleção interna: clique seleciona, Ctrl adiciona e Shift seleciona um intervalo.
+- Um clique em um token também chama a macro `SelectToken` para selecioná-lo no editor.
 - Cria e exclui grupos nomeados; ao excluir um grupo, seus tokens voltam para **TOKENS**.
 - Permite ocultar ou exibir os tokens de cada grupo.
 - Apaga os tokens selecionados e renomeia os selecionados com o mesmo nome informado.
@@ -47,7 +48,7 @@ Se a macro não for encontrada, confirme que a biblioteca foi adicionada à camp
 
 ## Limitação importante da seleção
 
-Essa seleção existe apenas na interface e não altera a seleção do editor do MapTool. Ela é independente das macros de seleção.
+A macro `SelectToken` solicita a seleção do token clicado no editor. A seleção múltipla com Ctrl/Shift é mantida na interface e não é enviada como seleção múltipla ao editor.
 
 A listagem usa `getTokens("json", conditions)` para consultar os tokens do mapa atual. Os grupos são armazenados no `localStorage` da interface; a lista de tokens é atualizada manualmente pelo botão **Atualizar**.
 
