@@ -11,7 +11,8 @@ Protótipo mínimo de uma Add-on Library para MapTool.
 - Cria e exclui grupos nomeados; ao excluir um grupo, seus tokens voltam para **TOKENS**.
 - Permite ocultar ou exibir os tokens de cada grupo.
 - Apaga os tokens selecionados e renomeia os selecionados com o mesmo nome informado.
-- Guarda os grupos no armazenamento local da interface e remove, ao atualizar, IDs de tokens que não existem mais.
+- Guarda os grupos como propriedade da Add-on Library na campanha e recupera os dados em cada atualização.
+- Remove dos grupos, ao atualizar, IDs de tokens que não existem mais e salva a lista sincronizada na campanha.
 - Atualiza a lista manualmente pelo botão **Atualizar**.
 
 ## O que NÃO está implementado
@@ -50,7 +51,7 @@ Se a macro não for encontrada, confirme que a biblioteca foi adicionada à camp
 
 A macro `SelectToken` solicita a seleção do token clicado no editor. A seleção múltipla com Ctrl/Shift é mantida na interface e não é enviada como seleção múltipla ao editor.
 
-A listagem usa `getTokens("json", conditions)` para consultar os tokens do mapa atual. Os grupos são armazenados no `localStorage` da interface; a lista de tokens é atualizada manualmente pelo botão **Atualizar**.
+A listagem usa `getTokens("json", conditions)` para consultar os tokens do mapa atual. As macros `SaveTokenGroups` e `LoadTokenGroups` persistem a lista de grupos na campanha usando `setLibProperty()` e `getLibProperty()` da Add-on Library. A lista de tokens e os grupos são atualizados pelo botão **Atualizar**.
 
 ## Estrutura do projeto
 
@@ -61,6 +62,8 @@ src/
     mtscript/public/
       OpenOrganizer.mts
       ListTokens.mts
+      SaveTokenGroups.mts
+      LoadTokenGroups.mts
       SelectToken.mts
     public/
       index.html

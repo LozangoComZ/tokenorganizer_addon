@@ -2,7 +2,6 @@
   "use strict";
 
   const NAMESPACE = "com.lozango.tokenorganizer";
-  const GROUPS_STORAGE_KEY = "token-organizer-groups";
 
   const groupsListElement = document.getElementById("groups-list");
   const statusElement = document.getElementById("status");
@@ -23,14 +22,12 @@
   let displayedTokens = [];
   let tokensExpanded = true;
   let selectionAnchorId = null;
-  let groupLoadError = null;
   let groupSaveError = null;
   let tokenActionInProgress = false;
 
   function setStatus(message) {
-    const storageError = groupSaveError || groupLoadError;
-    statusElement.textContent = storageError
-      ? `${message} Erro ao acessar os grupos salvos: ${storageError.message}`
+    statusElement.textContent = groupSaveError
+      ? `${message} Erro ao salvar os grupos na campanha: ${groupSaveError.message}`
       : message;
   }
 
@@ -65,15 +62,10 @@
     return result;
   }
 
-  function loadGroups() {
-    const storedGroups = localStorage.getItem(GROUPS_STORAGE_KEY);
-    if (storedGroups === null) {
-      return [];
-    }
-
-    const parsedGroups = JSON.parse(storedGroups);
+  function parseGroups(rawGroups) {
+    const parsedGroups = JSON.parse(rawGroups);
     if (!Array.isArray(parsedGroups)) {
-      throw new Error("Os grupos salvos não estão em um formato válido.");
+      throw new Error("A macro LoadTokenGroups não retornou um array JSON.");
     }
 
     const groupIds = new Set();
@@ -89,7 +81,7 @@
         typeof group.hidden !== "boolean" ||
         groupIds.has(group.id)
       ) {
-        throw new Error("Os grupos salvos contêm dados inválidos.");
+        throw new Error("A macro LoadTokenGroups retornou grupos inválidos.");
       }
       groupIds.add(group.id);
     }
@@ -97,17 +89,19 @@
     return parsedGroups;
   }
 
-  function saveGroups(nextGroups) {
+  async function saveGroups(nextGroups) {
+    await callMacro("SaveTokenGroups", {
+      method: "POST",
+      body: JSON.stringify(nextGroups)
+    });
     groups = nextGroups;
-    try {
-      localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(groups));
-      groupLoadError = null;
-      groupSaveError = null;
-      return true;
-    } catch (error) {
-      groupSaveError = error;
-      return false;
-    }
+    groupSaveError = null;
+  }
+
+  function reportGroupSaveError(error) {
+    groupSaveError = error;
+    console.error(error);
+    setStatus(`Falha ao salvar grupos na campanha: ${error.message}`);
   }
 
   function getGroupedTokenIds() {
@@ -168,6 +162,10 @@
       selectToken(token.id, event);
       try {
         await callMacro("SelectToken", {
+          method: "POST",
+          body: token.id
+        });
+        await callMacro("GoToToken", {
           method: "POST",
           body: token.id
         });
@@ -273,13 +271,17 @@
           group.name,
           groupTokens,
           !group.hidden,
-          () => {
+          async () => {
             const nextGroups = groups.map(item => item.id === group.id
               ? { ...item, hidden: !item.hidden }
               : item);
-            saveGroups(nextGroups);
-            renderGroupsList();
-            setStatus(group.hidden ? `Grupo "${group.name}" expandido.` : `Grupo "${group.name}" recolhido.`);
+            try {
+              await saveGroups(nextGroups);
+              renderGroupsList();
+              setStatus(group.hidden ? `Grupo "${group.name}" expandido.` : `Grupo "${group.name}" recolhido.`);
+            } catch (error) {
+              reportGroupSaveError(error);
+            }
           },
           "Este grupo não contém tokens.",
           () => deleteGroup(group.id)
@@ -290,23 +292,23 @@
     updateSelectionActions();
   }
 
-  function deleteGroup(groupId) {
+  async function deleteGroup(groupId) {
     const group = groups.find(item => item.id === groupId);
     if (!group) {
       return;
     }
 
-    saveGroups(groups.filter(item => item.id !== groupId));
-    tokensExpanded = true;
-    renderGroupsList();
-    setStatus(`Grupo "${group.name}" excluído; seus tokens voltaram para TOKENS.`);
+    try {
+      await saveGroups(groups.filter(item => item.id !== groupId));
+      tokensExpanded = true;
+      renderGroupsList();
+      setStatus(`Grupo "${group.name}" excluído; seus tokens voltaram para TOKENS.`);
+    } catch (error) {
+      reportGroupSaveError(error);
+    }
   }
 
-  function syncGroupsWithTokens(tokens) {
-    if (groupLoadError) {
-      return;
-    }
-
+  async function syncGroupsWithTokens(tokens) {
     const existingIds = new Set(tokens.map(token => token.id));
     const nextGroups = groups.map(group => ({
       ...group,
@@ -317,11 +319,11 @@
     );
 
     if (changed || groupSaveError) {
-      saveGroups(nextGroups);
+      await saveGroups(nextGroups);
     }
   }
 
-  function createGroup() {
+  async function createGroup() {
     const name = groupNameInput.value.trim();
     if (!name) {
       setStatus("Informe um nome para o grupo.");
@@ -345,7 +347,12 @@
       }))
       .concat({ id: groupId, name, tokenIds, hidden: false });
 
-    saveGroups(nextGroups);
+    try {
+      await saveGroups(nextGroups);
+    } catch (error) {
+      reportGroupSaveError(error);
+      return;
+    }
     selectedTokenIds.clear();
     selectionAnchorId = null;
     groupNameInput.value = "";
@@ -410,7 +417,11 @@
       if (nextGroups.some((group, index) =>
         group.tokenIds.length !== groups[index].tokenIds.length
       )) {
-        saveGroups(nextGroups);
+        try {
+          await saveGroups(nextGroups);
+        } catch (error) {
+          reportGroupSaveError(error);
+        }
       }
       renderGroupsList();
     }
@@ -492,8 +503,11 @@
     setStatus("Consultando tokens do mapa atual…");
 
     try {
-      const raw = await callMacro("ListTokens");
-      const tokens = JSON.parse(raw);
+      const [rawTokens, rawGroups] = await Promise.all([
+        callMacro("ListTokens"),
+        callMacro("LoadTokenGroups")
+      ]);
+      const tokens = JSON.parse(rawTokens);
       if (!Array.isArray(tokens)) {
         throw new Error("A macro ListTokens não retornou um array JSON.");
       }
@@ -501,7 +515,9 @@
         throw new Error("A macro ListTokens retornou um token sem ID válido.");
       }
 
-      syncGroupsWithTokens(tokens);
+      groups = parseGroups(rawGroups);
+      groupSaveError = null;
+      await syncGroupsWithTokens(tokens);
       render(tokens);
       setStatus(`${tokens.length} token(s) encontrados no mapa atual.`);
     } catch (error) {
@@ -553,12 +569,6 @@
   });
   refreshButton.addEventListener("click", refresh);
 
-  try {
-    groups = loadGroups();
-  } catch (error) {
-    groupLoadError = error;
-    console.error(error);
-  }
   render();
   refresh();
 })();
