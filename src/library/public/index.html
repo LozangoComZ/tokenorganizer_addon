@@ -12,7 +12,10 @@
       <h1>Token Organizer</h1>
       <p>MapTool 1.18.9 add-on</p>
     </div>
-    <button id="refresh" type="button">Refresh</button>
+    <div class="header-actions">
+      <button id="find" type="button">Find</button>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
   </header>
 
   <div id="status" role="status">Loading tokens…</div>
@@ -36,7 +39,8 @@
   <main id="groups-list" aria-label="Tokens and groups"></main>
   <footer id="help-footer" hidden>
     Clicking a token also selects it in the MapTool editor. Ctrl and Shift control
-    the interface's internal selection.
+    the interface's internal selection. Find highlights the first token selected
+    in the editor.
     <br>Click TOKENS or a group button to show or hide its tokens. Missing token IDs
     are removed from groups on refresh.
   </footer>

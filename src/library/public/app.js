@@ -5,6 +5,7 @@
 
   const groupsListElement = document.getElementById("groups-list");
   const statusElement = document.getElementById("status");
+  const findButton = document.getElementById("find");
   const refreshButton = document.getElementById("refresh");
   const groupSelectedButton = document.getElementById("group-selected");
   const deleteSelectedButton = document.getElementById("delete-selected");
@@ -523,6 +524,7 @@
 
   async function refresh() {
     refreshButton.disabled = true;
+    findButton.disabled = true;
     setStatus("Loading tokens from the current map…");
 
     try {
@@ -554,6 +556,60 @@
       setStatus(`Failed to load tokens: ${error.message}`);
     } finally {
       refreshButton.disabled = false;
+      findButton.disabled = false;
+    }
+  }
+
+  async function findEditorSelectedToken() {
+    findButton.disabled = true;
+    setStatus("Finding the token selected in the editor…");
+
+    try {
+      const tokenId = (await callMacro("GetSelectedTokenId")).trim();
+      if (!tokenId) {
+        setStatus("No token is selected in the editor.");
+        return;
+      }
+
+      if (!currentTokens.some(token => token.id === tokenId)) {
+        await refresh();
+      }
+
+      const token = currentTokens.find(item => item.id === tokenId);
+      if (!token) {
+        throw new Error("The selected token was not found on the current map.");
+      }
+
+      const tokenGroup = groups.find(group => group.tokenIds.includes(tokenId));
+      if (tokenGroup && tokenGroup.hidden) {
+        const nextGroups = groups.map(group => group.id === tokenGroup.id
+          ? { ...group, hidden: false }
+          : group);
+        try {
+          await saveGroups(nextGroups);
+        } catch (error) {
+          reportGroupSaveError(error);
+          groups = nextGroups;
+        }
+      } else if (!tokenGroup) {
+        tokensExpanded = true;
+      }
+
+      selectedTokenIds.clear();
+      selectedTokenIds.add(tokenId);
+      selectionAnchorId = tokenId;
+      renderGroupsList();
+
+      const tokenButton = tokenButtons.get(tokenId);
+      if (tokenButton && typeof tokenButton.scrollIntoView === "function") {
+        tokenButton.scrollIntoView({ block: "nearest" });
+      }
+      setStatus(`Found "${token.name || token.id}" and selected it in the interface.`);
+    } catch (error) {
+      console.error(error);
+      setStatus(`Failed to find the editor-selected token: ${error.message}`);
+    } finally {
+      findButton.disabled = false;
     }
   }
 
@@ -595,6 +651,7 @@
     updateThemeControl();
   });
   footerToggleButton.addEventListener("click", toggleFooter);
+  findButton.addEventListener("click", findEditorSelectedToken);
   refreshButton.addEventListener("click", refresh);
 
   updateThemeControl();
