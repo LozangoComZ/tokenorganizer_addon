@@ -16,11 +16,21 @@
   </header>
 
   <div id="status" role="status">Carregando tokens…</div>
-  <main id="tokens"></main>
+  <div class="group-toolbar">
+    <button id="group-selected" type="button" disabled>Agrupar selecionados</button>
+  </div>
+  <form id="group-form" hidden>
+    <label for="group-name">Nome do grupo</label>
+    <input id="group-name" name="group-name" type="text" maxlength="80" required>
+    <button id="create-group" type="submit">Criar grupo</button>
+    <button id="cancel-group" type="button">Cancelar</button>
+  </form>
+  <main id="groups-list" aria-label="Tokens e grupos"></main>
   <footer>
     Clique em um token para selecioná-lo na lista. Use Ctrl para adicionar tokens
     ou Shift para selecionar um intervalo.
-    <br>Esta seleção é interna e não altera a seleção no editor do MapTool.
+    <br>Clique nos botões TOKENS ou do grupo para mostrar/ocultar seus tokens.
+    A seleção é interna; IDs removidos são descartados ao atualizar.
   </footer>
 
   <script src="./app.js"></script>

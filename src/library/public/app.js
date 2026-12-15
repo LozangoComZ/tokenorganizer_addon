@@ -2,55 +2,104 @@
   "use strict";
 
   const NAMESPACE = "com.lozango.tokenorganizer";
+  const GROUPS_STORAGE_KEY = "token-organizer-groups";
 
-  const tokensElement = document.getElementById("tokens");
+  const groupsListElement = document.getElementById("groups-list");
   const statusElement = document.getElementById("status");
   const refreshButton = document.getElementById("refresh");
+  const groupSelectedButton = document.getElementById("group-selected");
+  const groupForm = document.getElementById("group-form");
+  const groupNameInput = document.getElementById("group-name");
+  const cancelGroupButton = document.getElementById("cancel-group");
   const selectedTokenIds = new Set();
   const tokenButtons = new Map();
+  let groups = [];
   let currentTokens = [];
+  let displayedTokens = [];
+  let tokensExpanded = true;
   let selectionAnchorId = null;
+  let groupLoadError = null;
+  let groupSaveError = null;
 
   function setStatus(message) {
-    statusElement.textContent = message;
+    const storageError = groupSaveError || groupLoadError;
+    statusElement.textContent = storageError
+      ? `${message} Erro ao acessar os grupos salvos: ${storageError.message}`
+      : message;
   }
 
-  
-async function callMacro(name, options = {}) {
+  async function callMacro(name, options = {}) {
     if (typeof name !== "string" || !name.trim()) {
-        throw new TypeError("O nome da macro deve ser uma string não vazia.");
-    }
-
-    if (typeof NAMESPACE !== "string" || !NAMESPACE.trim()) {
-        throw new Error("NAMESPACE não está definido corretamente.");
+      throw new TypeError("O nome da macro deve ser uma string não vazia.");
     }
 
     const url = `macro:${name}@lib:${NAMESPACE}`;
-
     let response;
 
     try {
-        response = await fetch(url, {
-            method: "POST",
-            ...options
-        });
+      response = await fetch(url, {
+        method: "POST",
+        ...options
+      });
     } catch (error) {
-        throw new Error(
-            `Falha ao executar a macro "${name}": ${error.message}`,
-            { cause: error }
-        );
+      throw new Error(`Falha ao executar a macro "${name}": ${error.message}`, { cause: error });
     }
 
     const result = await response.text();
-
     if (!response.ok) {
-        throw new Error(
-            `Macro "${name}" falhou: HTTP ${response.status} - ${result}`
-        );
+      throw new Error(`Macro "${name}" falhou: HTTP ${response.status} - ${result}`);
+    }
+    return result;
+  }
+
+  function loadGroups() {
+    const storedGroups = localStorage.getItem(GROUPS_STORAGE_KEY);
+    if (storedGroups === null) {
+      return [];
     }
 
-    return result;
-}
+    const parsedGroups = JSON.parse(storedGroups);
+    if (!Array.isArray(parsedGroups)) {
+      throw new Error("Os grupos salvos não estão em um formato válido.");
+    }
+
+    const groupIds = new Set();
+    for (const group of parsedGroups) {
+      if (
+        !group ||
+        typeof group.id !== "string" ||
+        !group.id ||
+        typeof group.name !== "string" ||
+        !group.name.trim() ||
+        !Array.isArray(group.tokenIds) ||
+        group.tokenIds.some(tokenId => typeof tokenId !== "string" || !tokenId) ||
+        typeof group.hidden !== "boolean" ||
+        groupIds.has(group.id)
+      ) {
+        throw new Error("Os grupos salvos contêm dados inválidos.");
+      }
+      groupIds.add(group.id);
+    }
+
+    return parsedGroups;
+  }
+
+  function saveGroups(nextGroups) {
+    groups = nextGroups;
+    try {
+      localStorage.setItem(GROUPS_STORAGE_KEY, JSON.stringify(groups));
+      groupLoadError = null;
+      groupSaveError = null;
+      return true;
+    } catch (error) {
+      groupSaveError = error;
+      return false;
+    }
+  }
+
+  function getGroupedTokenIds() {
+    return new Set(groups.flatMap(group => group.tokenIds));
+  }
 
   function updateSelectionDisplay() {
     for (const [tokenId, button] of tokenButtons) {
@@ -58,14 +107,15 @@ async function callMacro(name, options = {}) {
       button.classList.toggle("selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
+    groupSelectedButton.disabled = selectedTokenIds.size === 0;
     setStatus(`${selectedTokenIds.size} token(s) selecionado(s) na lista interna.`);
   }
 
   function selectToken(tokenId, event) {
-    const tokenIndex = currentTokens.findIndex(token => token.id === tokenId);
+    const tokenIndex = displayedTokens.findIndex(token => token.id === tokenId);
 
     if (event.shiftKey) {
-      let anchorIndex = currentTokens.findIndex(token => token.id === selectionAnchorId);
+      let anchorIndex = displayedTokens.findIndex(token => token.id === selectionAnchorId);
       if (anchorIndex === -1) {
         anchorIndex = tokenIndex;
         selectionAnchorId = tokenId;
@@ -77,7 +127,7 @@ async function callMacro(name, options = {}) {
       const start = Math.min(anchorIndex, tokenIndex);
       const end = Math.max(anchorIndex, tokenIndex);
       for (let index = start; index <= end; index += 1) {
-        selectedTokenIds.add(currentTokens[index].id);
+        selectedTokenIds.add(displayedTokens[index].id);
       }
     } else if (event.ctrlKey) {
       selectedTokenIds.add(tokenId);
@@ -97,53 +147,172 @@ async function callMacro(name, options = {}) {
     button.className = "token";
     button.textContent = token.name || "(sem nome)";
     button.title = `ID: ${token.id}`;
-    button.setAttribute("aria-pressed", "false");
-    button.addEventListener("click", event => {
-      selectToken(token.id, event);
-    });
+    button.setAttribute("aria-pressed", String(selectedTokenIds.has(token.id)));
+    if (selectedTokenIds.has(token.id)) {
+      button.classList.add("selected");
+    }
+    button.addEventListener("click", event => selectToken(token.id, event));
     tokenButtons.set(token.id, button);
     return button;
   }
 
-  function renderTokens(tokens) {
-    tokensElement.replaceChildren();
-    tokenButtons.clear();
-    currentTokens = tokens;
-
-    const availableTokenIds = new Set(tokens.map(token => token.id));
-    for (const tokenId of selectedTokenIds) {
-      if (!availableTokenIds.has(tokenId)) {
-        selectedTokenIds.delete(tokenId);
-      }
-    }
-    if (!availableTokenIds.has(selectionAnchorId)) {
-      selectionAnchorId = null;
-    }
-
-    const section = document.createElement("section");
-    section.className = "token-panel";
-
-    const heading = document.createElement("div");
-    heading.className = "panel-title";
-    heading.textContent = "TOKENS";
-    section.appendChild(heading);
-
+  function renderTokenList(tokens, emptyMessage) {
     const list = document.createElement("div");
     list.className = "token-list";
+    displayedTokens.push(...tokens);
 
     if (tokens.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty";
-      empty.textContent = "Nenhum token no mapa.";
+      empty.textContent = emptyMessage;
       list.appendChild(empty);
     } else {
       for (const token of tokens) {
         list.appendChild(createTokenButton(token));
       }
     }
+    return list;
+  }
 
-    section.appendChild(list);
-    tokensElement.appendChild(section);
+  function createGroupSection(name, tokens, expanded, onToggle, emptyMessage) {
+    const section = document.createElement("section");
+    section.className = "token-group";
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "group-button";
+    button.setAttribute("aria-expanded", String(expanded));
+
+    const label = document.createElement("span");
+    label.className = "group-name";
+    label.textContent = name;
+    button.appendChild(label);
+
+    const count = document.createElement("span");
+    count.className = "group-count";
+    count.textContent = String(tokens.length);
+    button.appendChild(count);
+
+    button.addEventListener("click", onToggle);
+    section.appendChild(button);
+    if (expanded) {
+      section.appendChild(renderTokenList(tokens, emptyMessage));
+    }
+    return section;
+  }
+
+  function renderGroupsList() {
+    groupsListElement.replaceChildren();
+    tokenButtons.clear();
+    displayedTokens = [];
+
+    const groupedTokenIds = getGroupedTokenIds();
+    const ungroupedTokens = currentTokens.filter(token => !groupedTokenIds.has(token.id));
+    groupsListElement.appendChild(
+      createGroupSection(
+        "TOKENS",
+        ungroupedTokens,
+        tokensExpanded,
+        () => {
+          tokensExpanded = !tokensExpanded;
+          renderGroupsList();
+        },
+        "Nenhum token sem grupo."
+      )
+    );
+
+    for (const group of groups) {
+      const groupTokens = group.tokenIds
+        .map(tokenId => currentTokens.find(token => token.id === tokenId))
+        .filter(Boolean);
+
+      groupsListElement.appendChild(
+        createGroupSection(
+          group.name,
+          groupTokens,
+          !group.hidden,
+          () => {
+            const nextGroups = groups.map(item => item.id === group.id
+              ? { ...item, hidden: !item.hidden }
+              : item);
+            saveGroups(nextGroups);
+            renderGroupsList();
+            setStatus(group.hidden ? `Grupo "${group.name}" expandido.` : `Grupo "${group.name}" recolhido.`);
+          },
+          "Este grupo não contém tokens."
+        )
+      );
+    }
+
+    groupSelectedButton.disabled = selectedTokenIds.size === 0;
+  }
+
+  function syncGroupsWithTokens(tokens) {
+    if (groupLoadError) {
+      return;
+    }
+
+    const existingIds = new Set(tokens.map(token => token.id));
+    const nextGroups = groups.map(group => ({
+      ...group,
+      tokenIds: group.tokenIds.filter(tokenId => existingIds.has(tokenId))
+    }));
+    const changed = nextGroups.some((group, index) =>
+      group.tokenIds.length !== groups[index].tokenIds.length
+    );
+
+    if (changed || groupSaveError) {
+      saveGroups(nextGroups);
+    }
+  }
+
+  function createGroup() {
+    const name = groupNameInput.value.trim();
+    if (!name) {
+      setStatus("Informe um nome para o grupo.");
+      groupNameInput.focus();
+      return;
+    }
+
+    const tokenIds = currentTokens
+      .filter(token => selectedTokenIds.has(token.id))
+      .map(token => token.id);
+    if (tokenIds.length === 0) {
+      setStatus("Selecione ao menos um token antes de criar um grupo.");
+      return;
+    }
+
+    const groupId = `group-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const nextGroups = groups
+      .map(group => ({
+        ...group,
+        tokenIds: group.tokenIds.filter(tokenId => !selectedTokenIds.has(tokenId))
+      }))
+      .concat({ id: groupId, name, tokenIds, hidden: false });
+
+    saveGroups(nextGroups);
+    selectedTokenIds.clear();
+    selectionAnchorId = null;
+    groupNameInput.value = "";
+    groupForm.hidden = true;
+    render();
+    setStatus(`Grupo "${name}" criado com ${tokenIds.length} token(s).`);
+  }
+
+  function render(tokens) {
+    if (tokens) {
+      currentTokens = tokens;
+      const availableIds = new Set(tokens.map(token => token.id));
+      for (const tokenId of selectedTokenIds) {
+        if (!availableIds.has(tokenId)) {
+          selectedTokenIds.delete(tokenId);
+        }
+      }
+      if (!availableIds.has(selectionAnchorId)) {
+        selectionAnchorId = null;
+      }
+    }
+    renderGroupsList();
   }
 
   async function refresh() {
@@ -160,21 +329,47 @@ async function callMacro(name, options = {}) {
         throw new Error("A macro ListTokens retornou um token sem ID válido.");
       }
 
-      renderTokens(tokens);
+      syncGroupsWithTokens(tokens);
+      render(tokens);
       setStatus(`${tokens.length} token(s) encontrados no mapa atual.`);
     } catch (error) {
       console.error(error);
       currentTokens = [];
+      displayedTokens = [];
       selectedTokenIds.clear();
       selectionAnchorId = null;
       tokenButtons.clear();
-      tokensElement.replaceChildren();
+      groupsListElement.replaceChildren();
       setStatus(`Erro ao consultar tokens: ${error.message}`);
     } finally {
       refreshButton.disabled = false;
     }
   }
 
+  groupSelectedButton.addEventListener("click", () => {
+    if (selectedTokenIds.size === 0) {
+      return;
+    }
+    groupNameInput.value = "";
+    groupForm.hidden = false;
+    groupNameInput.focus();
+  });
+  groupForm.addEventListener("submit", event => {
+    event.preventDefault();
+    createGroup();
+  });
+  cancelGroupButton.addEventListener("click", () => {
+    groupForm.hidden = true;
+    groupNameInput.value = "";
+  });
   refreshButton.addEventListener("click", refresh);
+
+  try {
+    groups = loadGroups();
+  } catch (error) {
+    groupLoadError = error;
+    console.error(error);
+  }
+  render();
   refresh();
 })();

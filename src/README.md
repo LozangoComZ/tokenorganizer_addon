@@ -5,15 +5,15 @@ Protótipo mínimo de uma Add-on Library para MapTool.
 ## O que está implementado
 
 - Consulta os tokens do mapa atual.
-- Lista os tokens juntos, sem classificá-los por layer.
+- Exibe **TOKENS** e os grupos em uma lista vertical; cada cabeçalho expande ou recolhe os tokens abaixo dele.
+- Mantém seleção interna: clique seleciona, Ctrl adiciona e Shift seleciona um intervalo.
+- Cria grupos nomeados com os tokens selecionados e permite ocultar ou exibir os tokens de cada grupo.
+- Guarda os grupos no armazenamento local da interface e remove, ao atualizar, IDs de tokens que não existem mais.
 - Atualiza a lista manualmente pelo botão **Atualizar**.
-- Ao clicar em um botão de token, chama uma macro MTscript que executa `selectTokens(tokenId)`.
 
 ## O que NÃO está implementado
 
-- Grupos.
 - Drag and Drop.
-- Seleção múltipla ou Shift-range.
 - Sincronização quando a seleção é alterada diretamente no mapa.
 - Mudança automática da layer ativa antes da seleção.
 - Atualização automática quando tokens são criados, removidos ou movidos.
@@ -37,15 +37,16 @@ Se a macro não for encontrada, confirme que a biblioteca foi adicionada à camp
 
 1. Coloque pelo menos um token em cada layer.
 2. Execute **Atualizar**.
-3. Confira se cada token aparece na seção correspondente.
-4. Clique em um token da layer Token e confirme se ele fica selecionado no editor.
-5. Repita o teste nas layers Hidden, Object e Background.
+3. Selecione alguns tokens e crie um grupo com nome.
+4. Confira se os tokens agrupados aparecem abaixo do botão do grupo e não abaixo de **TOKENS**.
+5. Clique no botão do grupo para recolher e expandir seus tokens.
+6. Remova um token no mapa, atualize a interface e confirme que seu ID foi removido do grupo.
 
 ## Limitação importante da seleção
 
-O protótipo usa a função MTscript `selectTokens(tokenId)`. Ela solicita a seleção do token pelo ID, mas esta versão não altera explicitamente a layer ativa do editor antes da chamada. Portanto, o comportamento nas layers Hidden, Object e Background precisa ser validado no seu MapTool 1.18.9 e com as permissões do usuário atual.
+Essa seleção existe apenas na interface e não altera a seleção do editor do MapTool. Ela é independente das macros de seleção.
 
-A listagem usa `getTokens("json", conditions)` com as quatro layers e `getName(id)` / `getLayer(id)` para montar os dados. A comunicação entre a página HTML5 e as macros usa `fetch()` com a URI da Add-on Library, funcionalidade disponível na linha MapTool 1.18.
+A listagem usa `getTokens("json", conditions)` para consultar os tokens do mapa atual. Os grupos são armazenados no `localStorage` da interface; a lista de tokens é atualizada manualmente pelo botão **Atualizar**.
 
 ## Estrutura do projeto
 

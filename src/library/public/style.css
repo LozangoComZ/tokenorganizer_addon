@@ -33,27 +33,86 @@ button {
   background: #202630;
   border-radius: 5px;
 }
-#tokens {
-  height: calc(100vh - 145px);
+.group-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+#group-selected,
+#group-form button,
+.group-button {
+  background: #303746;
+  border: 1px solid #4a5568;
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+#group-selected:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+#group-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid #343c4b;
+  border-radius: 6px;
+  background: #202630;
+}
+#group-form[hidden] { display: none; }
+#group-name {
+  flex: 1;
+  min-width: 120px;
+  color: inherit;
+  font: inherit;
+  background: #171a20;
+  border: 1px solid #4a5568;
+  border-radius: 5px;
+  padding: 7px;
+}
+#groups-list {
+  height: calc(100vh - 205px);
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 4px;
+  display: grid;
+  align-content: start;
+  gap: 7px;
 }
-.token-panel {
+.token-group { min-width: 0; }
+.group-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.group-button::before {
+  content: "▼";
+  color: #aeb7c8;
+  font-size: 10px;
+}
+.group-button[aria-expanded="false"]::before { content: "▶"; }
+.group-name { flex: 1; min-width: 0; }
+.group-count { color: #aeb7c8; font-size: 12px; }
+.group-button:hover { background: #3a4555; border-color: #71839d; }
+.group-button[aria-expanded="true"] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.token-list {
+  display: grid;
+  gap: 5px;
+  padding: 6px 6px 6px 18px;
   border: 1px solid #343c4b;
-  border-radius: 7px;
-  margin: 0 0 10px;
-  overflow: hidden;
+  border-top: 0;
+  border-radius: 0 0 7px 7px;
+  background: #1d222b;
 }
-.panel-title {
-  background: #252c37;
-  color: #dce2ec;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .06em;
-  padding: 7px 9px;
-}
-.token-list { padding: 6px; display: grid; gap: 5px; }
 .token {
   display: block;
   width: 100%;
