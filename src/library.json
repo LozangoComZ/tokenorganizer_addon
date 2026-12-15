@@ -5,8 +5,8 @@
     "Prototype"
   ],
   "namespace": "com.lozango.tokenorganizer",
-  "description": "Prova de conceito mínima: lista tokens por layer e solicita seleção do token clicado. [macro('OpenOrganizer@lib:com.lozango.tokenorganizer'): '']",
-  "shortDescription": "Lista e seleciona tokens",
+  "description": "Browse, group, rename, and manage MapTool tokens. [macro('OpenOrganizer@lib:com.lozango.tokenorganizer'): '']",
+  "shortDescription": "Browse and organize tokens",
   "allowsUriAccess": true,
   "readMeFile": "README.md"
 }

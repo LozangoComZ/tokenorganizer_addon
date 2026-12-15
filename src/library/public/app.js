@@ -15,6 +15,9 @@
   const renameForm = document.getElementById("rename-form");
   const renameNameInput = document.getElementById("rename-name");
   const cancelRenameButton = document.getElementById("cancel-rename");
+  const themeToggleButton = document.getElementById("theme-toggle");
+  const footerToggleButton = document.getElementById("footer-toggle");
+  const helpFooter = document.getElementById("help-footer");
   const selectedTokenIds = new Set();
   const tokenButtons = new Map();
   let groups = [];
@@ -27,8 +30,25 @@
 
   function setStatus(message) {
     statusElement.textContent = groupSaveError
-      ? `${message} Erro ao salvar os grupos na campanha: ${groupSaveError.message}`
+      ? `${message} Failed to save groups to the campaign: ${groupSaveError.message}`
       : message;
+  }
+
+  function updateThemeControl() {
+    const nextTheme = document.body.dataset.theme === "dark" ? "light" : "dark";
+    const label = `Switch to ${nextTheme} theme`;
+    themeToggleButton.textContent = nextTheme === "dark" ? "☾" : "☀";
+    themeToggleButton.title = label;
+    themeToggleButton.setAttribute("aria-label", label);
+  }
+
+  function toggleFooter() {
+    const showFooter = helpFooter.hidden;
+    helpFooter.hidden = !showFooter;
+    const label = showFooter ? "Hide help" : "Show help";
+    footerToggleButton.setAttribute("aria-expanded", String(showFooter));
+    footerToggleButton.setAttribute("aria-label", label);
+    footerToggleButton.title = label;
   }
 
   function updateSelectionActions() {
@@ -40,7 +60,7 @@
 
   async function callMacro(name, options = {}) {
     if (typeof name !== "string" || !name.trim()) {
-      throw new TypeError("O nome da macro deve ser uma string não vazia.");
+      throw new TypeError("Macro name must be a non-empty string.");
     }
 
     const url = `macro:${name}@lib:${NAMESPACE}`;
@@ -52,12 +72,12 @@
         ...options
       });
     } catch (error) {
-      throw new Error(`Falha ao executar a macro "${name}": ${error.message}`, { cause: error });
+      throw new Error(`Failed to run macro "${name}": ${error.message}`, { cause: error });
     }
 
     const result = await response.text();
     if (!response.ok) {
-      throw new Error(`Macro "${name}" falhou: HTTP ${response.status} - ${result}`);
+      throw new Error(`Macro "${name}" failed: HTTP ${response.status} - ${result}`);
     }
     return result;
   }
@@ -65,7 +85,7 @@
   function parseGroups(rawGroups) {
     const parsedGroups = JSON.parse(rawGroups);
     if (!Array.isArray(parsedGroups)) {
-      throw new Error("A macro LoadTokenGroups não retornou um array JSON.");
+      throw new Error("Macro LoadTokenGroups did not return a JSON array.");
     }
 
     const groupIds = new Set();
@@ -81,7 +101,7 @@
         typeof group.hidden !== "boolean" ||
         groupIds.has(group.id)
       ) {
-        throw new Error("A macro LoadTokenGroups retornou grupos inválidos.");
+        throw new Error("Macro LoadTokenGroups returned invalid groups.");
       }
       groupIds.add(group.id);
     }
@@ -101,7 +121,7 @@
   function reportGroupSaveError(error) {
     groupSaveError = error;
     console.error(error);
-    setStatus(`Falha ao salvar grupos na campanha: ${error.message}`);
+    setStatus(`Failed to save groups to the campaign: ${error.message}`);
   }
 
   function getGroupedTokenIds() {
@@ -115,7 +135,8 @@
       button.setAttribute("aria-pressed", String(selected));
     }
     updateSelectionActions();
-    setStatus(`${selectedTokenIds.size} token(s) selecionado(s) na lista interna.`);
+    const count = selectedTokenIds.size;
+    setStatus(`${count} ${count === 1 ? "token" : "tokens"} selected in the interface.`);
   }
 
   function selectToken(tokenId, event) {
@@ -152,7 +173,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "token";
-    button.textContent = token.name || "(sem nome)";
+    button.textContent = token.name || "(unnamed)";
     button.title = `ID: ${token.id}`;
     button.setAttribute("aria-pressed", String(selectedTokenIds.has(token.id)));
     if (selectedTokenIds.has(token.id)) {
@@ -169,10 +190,10 @@
           method: "POST",
           body: token.id
         });
-        setStatus(`Token "${token.name || token.id}" selecionado no editor.`);
+        setStatus(`Token "${token.name || token.id}" selected in the editor.`);
       } catch (error) {
         console.error(error);
-        setStatus(`Falha ao selecionar "${token.name || token.id}": ${error.message}`);
+        setStatus(`Failed to select "${token.name || token.id}": ${error.message}`);
       }
     });
     tokenButtons.set(token.id, button);
@@ -226,9 +247,9 @@
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
       deleteButton.className = "delete-group";
-      deleteButton.textContent = "Excluir";
-      deleteButton.title = `Excluir grupo ${name}`;
-      deleteButton.setAttribute("aria-label", `Excluir grupo ${name}`);
+      deleteButton.textContent = "Delete";
+      deleteButton.title = `Delete group ${name}`;
+      deleteButton.setAttribute("aria-label", `Delete group ${name}`);
       deleteButton.addEventListener("click", onDelete);
       header.appendChild(deleteButton);
     }
@@ -256,7 +277,7 @@
           tokensExpanded = !tokensExpanded;
           renderGroupsList();
         },
-        "Nenhum token sem grupo.",
+        "No ungrouped tokens.",
         null
       )
     );
@@ -278,12 +299,12 @@
             try {
               await saveGroups(nextGroups);
               renderGroupsList();
-              setStatus(group.hidden ? `Grupo "${group.name}" expandido.` : `Grupo "${group.name}" recolhido.`);
+              setStatus(group.hidden ? `Group "${group.name}" expanded.` : `Group "${group.name}" collapsed.`);
             } catch (error) {
               reportGroupSaveError(error);
             }
           },
-          "Este grupo não contém tokens.",
+          "This group has no tokens.",
           () => deleteGroup(group.id)
         )
       );
@@ -302,7 +323,7 @@
       await saveGroups(groups.filter(item => item.id !== groupId));
       tokensExpanded = true;
       renderGroupsList();
-      setStatus(`Grupo "${group.name}" excluído; seus tokens voltaram para TOKENS.`);
+      setStatus(`Group "${group.name}" deleted; its tokens were moved to TOKENS.`);
     } catch (error) {
       reportGroupSaveError(error);
     }
@@ -326,7 +347,7 @@
   async function createGroup() {
     const name = groupNameInput.value.trim();
     if (!name) {
-      setStatus("Informe um nome para o grupo.");
+      setStatus("Enter a group name.");
       groupNameInput.focus();
       return;
     }
@@ -335,7 +356,7 @@
       .filter(token => selectedTokenIds.has(token.id))
       .map(token => token.id);
     if (tokenIds.length === 0) {
-      setStatus("Selecione ao menos um token antes de criar um grupo.");
+      setStatus("Select at least one token before creating a group.");
       return;
     }
 
@@ -358,16 +379,18 @@
     groupNameInput.value = "";
     groupForm.hidden = true;
     render();
-    setStatus(`Grupo "${name}" criado com ${tokenIds.length} token(s).`);
+    setStatus(`Group "${name}" created with ${tokenIds.length} ${tokenIds.length === 1 ? "token" : "tokens"}.`);
   }
 
   function getOperationStatus(action, successes, failures) {
-    let message = `${successes} token(s) ${action}.`;
+    const tokenLabel = successes === 1 ? "token" : "tokens";
+    let message = `${successes} ${tokenLabel} ${action}.`;
     if (failures.length > 0) {
       const details = failures
         .map(({ token, error }) => `${token.name || token.id}: ${error.message}`)
         .join("; ");
-      message += ` Falha em ${failures.length}: ${details}`;
+      const failureLabel = failures.length === 1 ? "failure" : "failures";
+      message += ` ${failures.length} ${failureLabel}: ${details}`;
     }
     return message;
   }
@@ -384,7 +407,7 @@
 
     tokenActionInProgress = true;
     updateSelectionActions();
-    setStatus(`Apagando ${tokens.length} token(s)...`);
+    setStatus(`Deleting ${tokens.length} ${tokens.length === 1 ? "token" : "tokens"}...`);
 
     const deletedIds = new Set();
     const failures = [];
@@ -428,7 +451,7 @@
 
     tokenActionInProgress = false;
     updateSelectionActions();
-    setStatus(getOperationStatus("apagado(s)", deletedIds.size, failures));
+    setStatus(getOperationStatus("deleted", deletedIds.size, failures));
   }
 
   async function renameSelectedTokens() {
@@ -438,7 +461,7 @@
 
     const name = renameNameInput.value.trim();
     if (!name) {
-      setStatus("Informe o novo nome dos tokens selecionados.");
+      setStatus("Enter a new name for the selected tokens.");
       renameNameInput.focus();
       return;
     }
@@ -450,7 +473,7 @@
 
     tokenActionInProgress = true;
     updateSelectionActions();
-    setStatus(`Renomeando ${tokens.length} token(s)...`);
+    setStatus(`Renaming ${tokens.length} ${tokens.length === 1 ? "token" : "tokens"}...`);
 
     const renamedIds = new Set();
     const failures = [];
@@ -478,7 +501,7 @@
     renameNameInput.value = "";
     tokenActionInProgress = false;
     updateSelectionActions();
-    const message = getOperationStatus(`renomeado(s) para "${name}"`, renamedIds.size, failures);
+    const message = getOperationStatus(`renamed to "${name}"`, renamedIds.size, failures);
     setStatus(message);
   }
 
@@ -500,7 +523,7 @@
 
   async function refresh() {
     refreshButton.disabled = true;
-    setStatus("Consultando tokens do mapa atual…");
+    setStatus("Loading tokens from the current map…");
 
     try {
       const [rawTokens, rawGroups] = await Promise.all([
@@ -509,17 +532,17 @@
       ]);
       const tokens = JSON.parse(rawTokens);
       if (!Array.isArray(tokens)) {
-        throw new Error("A macro ListTokens não retornou um array JSON.");
+        throw new Error("Macro ListTokens did not return a JSON array.");
       }
       if (tokens.some(token => !token || typeof token.id !== "string" || !token.id)) {
-        throw new Error("A macro ListTokens retornou um token sem ID válido.");
+        throw new Error("Macro ListTokens returned a token without a valid ID.");
       }
 
       groups = parseGroups(rawGroups);
       groupSaveError = null;
       await syncGroupsWithTokens(tokens);
       render(tokens);
-      setStatus(`${tokens.length} token(s) encontrados no mapa atual.`);
+      setStatus(`${tokens.length} ${tokens.length === 1 ? "token" : "tokens"} found on the current map.`);
     } catch (error) {
       console.error(error);
       currentTokens = [];
@@ -528,7 +551,7 @@
       selectionAnchorId = null;
       tokenButtons.clear();
       groupsListElement.replaceChildren();
-      setStatus(`Erro ao consultar tokens: ${error.message}`);
+      setStatus(`Failed to load tokens: ${error.message}`);
     } finally {
       refreshButton.disabled = false;
     }
@@ -567,8 +590,14 @@
     renameForm.hidden = true;
     renameNameInput.value = "";
   });
+  themeToggleButton.addEventListener("click", () => {
+    document.body.dataset.theme = document.body.dataset.theme === "dark" ? "light" : "dark";
+    updateThemeControl();
+  });
+  footerToggleButton.addEventListener("click", toggleFooter);
   refreshButton.addEventListener("click", refresh);
 
+  updateThemeControl();
   render();
   refresh();
 })();
