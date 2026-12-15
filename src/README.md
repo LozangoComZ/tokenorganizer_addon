@@ -27,13 +27,11 @@ Protótipo mínimo de uma Add-on Library para MapTool.
 1. Abra uma campanha no MapTool **1.18.9**.
 2. Selecione **File → Add On Libraries...** (ou **File → Import Add-On Library**, conforme a opção exibida na sua instalação).
 3. Importe `TokenOrganizer.mtlib` que acompanha este projeto.
-4. Abra o painel de chat e execute a macro abaixo:
+4. Ao carregar a campanha, o evento `onInit` abrirá automaticamente a janela Token Organizer. Para abrir a janela manualmente novamente, execute:
 
 ```mt
 [macro("OpenOrganizer@lib:com.lozango.tokenorganizer"): ""]
 ```
-
-5. A janela Token Organizer será aberta.
 
 Se a macro não for encontrada, confirme que a biblioteca foi adicionada à campanha e que o namespace no arquivo `library.json` é `com.lozango.tokenorganizer`.
 
