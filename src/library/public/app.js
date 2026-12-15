@@ -6,6 +6,10 @@
   const tokensElement = document.getElementById("tokens");
   const statusElement = document.getElementById("status");
   const refreshButton = document.getElementById("refresh");
+  const selectedTokenIds = new Set();
+  const tokenButtons = new Map();
+  let currentTokens = [];
+  let selectionAnchorId = null;
 
   function setStatus(message) {
     statusElement.textContent = message;
@@ -48,6 +52,44 @@ async function callMacro(name, options = {}) {
     return result;
 }
 
+  function updateSelectionDisplay() {
+    for (const [tokenId, button] of tokenButtons) {
+      const selected = selectedTokenIds.has(tokenId);
+      button.classList.toggle("selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    }
+    setStatus(`${selectedTokenIds.size} token(s) selecionado(s) na lista interna.`);
+  }
+
+  function selectToken(tokenId, event) {
+    const tokenIndex = currentTokens.findIndex(token => token.id === tokenId);
+
+    if (event.shiftKey) {
+      let anchorIndex = currentTokens.findIndex(token => token.id === selectionAnchorId);
+      if (anchorIndex === -1) {
+        anchorIndex = tokenIndex;
+        selectionAnchorId = tokenId;
+      }
+
+      if (!event.ctrlKey) {
+        selectedTokenIds.clear();
+      }
+      const start = Math.min(anchorIndex, tokenIndex);
+      const end = Math.max(anchorIndex, tokenIndex);
+      for (let index = start; index <= end; index += 1) {
+        selectedTokenIds.add(currentTokens[index].id);
+      }
+    } else if (event.ctrlKey) {
+      selectedTokenIds.add(tokenId);
+      selectionAnchorId = tokenId;
+    } else {
+      selectedTokenIds.clear();
+      selectedTokenIds.add(tokenId);
+      selectionAnchorId = tokenId;
+    }
+
+    updateSelectionDisplay();
+  }
 
   function createTokenButton(token) {
     const button = document.createElement("button");
@@ -55,33 +97,28 @@ async function callMacro(name, options = {}) {
     button.className = "token";
     button.textContent = token.name || "(sem nome)";
     button.title = `ID: ${token.id}`;
-
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      setStatus(`Solicitando seleção: ${token.name || token.id}`);
-      try {
-        await callMacro("SelectToken", {
-          method: "POST",
-          body: token.id
-        });
-        await callMacro("GoToToken", {
-          method: "POST",
-          body: token.id
-        });
-        setStatus(`Seleção solicitada: ${token.name || token.id}`);
-      } catch (error) {
-        console.error(error);
-        setStatus(`Falha ao selecionar: ${error.message}`);
-      } finally {
-        button.disabled = false;
-      }
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", event => {
+      selectToken(token.id, event);
     });
-
+    tokenButtons.set(token.id, button);
     return button;
   }
 
   function renderTokens(tokens) {
     tokensElement.replaceChildren();
+    tokenButtons.clear();
+    currentTokens = tokens;
+
+    const availableTokenIds = new Set(tokens.map(token => token.id));
+    for (const tokenId of selectedTokenIds) {
+      if (!availableTokenIds.has(tokenId)) {
+        selectedTokenIds.delete(tokenId);
+      }
+    }
+    if (!availableTokenIds.has(selectionAnchorId)) {
+      selectionAnchorId = null;
+    }
 
     const section = document.createElement("section");
     section.className = "token-panel";
@@ -119,11 +156,18 @@ async function callMacro(name, options = {}) {
       if (!Array.isArray(tokens)) {
         throw new Error("A macro ListTokens não retornou um array JSON.");
       }
+      if (tokens.some(token => !token || typeof token.id !== "string" || !token.id)) {
+        throw new Error("A macro ListTokens retornou um token sem ID válido.");
+      }
 
       renderTokens(tokens);
       setStatus(`${tokens.length} token(s) encontrados no mapa atual.`);
     } catch (error) {
       console.error(error);
+      currentTokens = [];
+      selectedTokenIds.clear();
+      selectionAnchorId = null;
+      tokenButtons.clear();
       tokensElement.replaceChildren();
       setStatus(`Erro ao consultar tokens: ${error.message}`);
     } finally {

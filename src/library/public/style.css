@@ -66,6 +66,11 @@ button {
   overflow-wrap: anywhere;
 }
 .token:hover { background: #303c4c; border-color: #71839d; }
+.token.selected {
+  background: #34445a;
+  border-color: #8ba9d1;
+  box-shadow: inset 3px 0 #8ba9d1;
+}
 .token:disabled { opacity: .6; cursor: wait; }
 .empty { color: #818b9c; font-style: italic; padding: 5px 3px; }
 footer {
