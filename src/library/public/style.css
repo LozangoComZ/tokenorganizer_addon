@@ -82,8 +82,14 @@ button {
   gap: 7px;
 }
 .token-group { min-width: 0; }
+.group-header {
+  display: flex;
+  align-items: stretch;
+  gap: 5px;
+}
 .group-button {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -100,10 +106,21 @@ button {
 .group-name { flex: 1; min-width: 0; }
 .group-count { color: #aeb7c8; font-size: 12px; }
 .group-button:hover { background: #3a4555; border-color: #71839d; }
-.group-button[aria-expanded="true"] {
+.group-header.expanded .group-button,
+.group-header.expanded .delete-group {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
+.delete-group {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  color: #f0c4c4;
+  background: #3a292e;
+  border: 1px solid #67424a;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.delete-group:hover { background: #51343b; border-color: #a15e6a; }
 .token-list {
   display: grid;
   gap: 5px;

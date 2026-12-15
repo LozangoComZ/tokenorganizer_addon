@@ -174,9 +174,12 @@
     return list;
   }
 
-  function createGroupSection(name, tokens, expanded, onToggle, emptyMessage) {
+  function createGroupSection(name, tokens, expanded, onToggle, emptyMessage, onDelete) {
     const section = document.createElement("section");
     section.className = "token-group";
+
+    const header = document.createElement("div");
+    header.className = expanded ? "group-header expanded" : "group-header";
 
     const button = document.createElement("button");
     button.type = "button";
@@ -194,7 +197,20 @@
     button.appendChild(count);
 
     button.addEventListener("click", onToggle);
-    section.appendChild(button);
+    header.appendChild(button);
+
+    if (onDelete) {
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "delete-group";
+      deleteButton.textContent = "Excluir";
+      deleteButton.title = `Excluir grupo ${name}`;
+      deleteButton.setAttribute("aria-label", `Excluir grupo ${name}`);
+      deleteButton.addEventListener("click", onDelete);
+      header.appendChild(deleteButton);
+    }
+
+    section.appendChild(header);
     if (expanded) {
       section.appendChild(renderTokenList(tokens, emptyMessage));
     }
@@ -217,7 +233,8 @@
           tokensExpanded = !tokensExpanded;
           renderGroupsList();
         },
-        "Nenhum token sem grupo."
+        "Nenhum token sem grupo.",
+        null
       )
     );
 
@@ -239,12 +256,25 @@
             renderGroupsList();
             setStatus(group.hidden ? `Grupo "${group.name}" expandido.` : `Grupo "${group.name}" recolhido.`);
           },
-          "Este grupo não contém tokens."
+          "Este grupo não contém tokens.",
+          () => deleteGroup(group.id)
         )
       );
     }
 
     groupSelectedButton.disabled = selectedTokenIds.size === 0;
+  }
+
+  function deleteGroup(groupId) {
+    const group = groups.find(item => item.id === groupId);
+    if (!group) {
+      return;
+    }
+
+    saveGroups(groups.filter(item => item.id !== groupId));
+    tokensExpanded = true;
+    renderGroupsList();
+    setStatus(`Grupo "${group.name}" excluído; seus tokens voltaram para TOKENS.`);
   }
 
   function syncGroupsWithTokens(tokens) {
