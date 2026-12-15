@@ -33,19 +33,19 @@ button {
   background: #202630;
   border-radius: 5px;
 }
-#layers {
+#tokens {
   height: calc(100vh - 145px);
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 4px;
 }
-.layer {
+.token-panel {
   border: 1px solid #343c4b;
   border-radius: 7px;
   margin: 0 0 10px;
   overflow: hidden;
 }
-.layer-title {
+.panel-title {
   background: #252c37;
   color: #dce2ec;
   font-size: 12px;

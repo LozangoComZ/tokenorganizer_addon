@@ -5,7 +5,7 @@ Protótipo mínimo de uma Add-on Library para MapTool.
 ## O que está implementado
 
 - Consulta os tokens do mapa atual.
-- Lista os tokens separados pelas quatro layers: Token, Hidden, Object e Background.
+- Lista os tokens juntos, sem classificá-los por layer.
 - Atualiza a lista manualmente pelo botão **Atualizar**.
 - Ao clicar em um botão de token, chama uma macro MTscript que executa `selectTokens(tokenId)`.
 

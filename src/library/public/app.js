@@ -2,14 +2,8 @@
   "use strict";
 
   const NAMESPACE = "com.lozango.tokenorganizer";
-  const LAYERS = [
-    ["TOKEN", "Token"],
-    ["HIDDEN", "Hidden (GM)"],
-    ["OBJECT", "Object"],
-    ["BACKGROUND", "Background"]
-  ];
 
-  const layersElement = document.getElementById("layers");
+  const tokensElement = document.getElementById("tokens");
   const statusElement = document.getElementById("status");
   const refreshButton = document.getElementById("refresh");
 
@@ -60,13 +54,17 @@ async function callMacro(name, options = {}) {
     button.type = "button";
     button.className = "token";
     button.textContent = token.name || "(sem nome)";
-    button.title = `ID: ${token.id}\nLayer: ${token.layer}`;
+    button.title = `ID: ${token.id}`;
 
     button.addEventListener("click", async () => {
       button.disabled = true;
       setStatus(`Solicitando seleção: ${token.name || token.id}`);
       try {
         await callMacro("SelectToken", {
+          method: "POST",
+          body: token.id
+        });
+        await callMacro("GoToToken", {
           method: "POST",
           body: token.id
         });
@@ -83,35 +81,32 @@ async function callMacro(name, options = {}) {
   }
 
   function renderTokens(tokens) {
-    layersElement.replaceChildren();
+    tokensElement.replaceChildren();
 
-    for (const [layerId, layerLabel] of LAYERS) {
-      const section = document.createElement("section");
-      section.className = "layer";
+    const section = document.createElement("section");
+    section.className = "token-panel";
 
-      const heading = document.createElement("div");
-      heading.className = "layer-title";
-      const layerTokens = tokens.filter(token => token.layer === layerId);
-      heading.textContent = `${layerLabel.toUpperCase()} · ${layerTokens.length}`;
-      section.appendChild(heading);
+    const heading = document.createElement("div");
+    heading.className = "panel-title";
+    heading.textContent = "TOKENS";
+    section.appendChild(heading);
 
-      const list = document.createElement("div");
-      list.className = "token-list";
+    const list = document.createElement("div");
+    list.className = "token-list";
 
-      if (layerTokens.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "empty";
-        empty.textContent = "Nenhum token nesta layer.";
-        list.appendChild(empty);
-      } else {
-        for (const token of layerTokens) {
-          list.appendChild(createTokenButton(token));
-        }
+    if (tokens.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "Nenhum token no mapa.";
+      list.appendChild(empty);
+    } else {
+      for (const token of tokens) {
+        list.appendChild(createTokenButton(token));
       }
-
-      section.appendChild(list);
-      layersElement.appendChild(section);
     }
+
+    section.appendChild(list);
+    tokensElement.appendChild(section);
   }
 
   async function refresh() {
@@ -124,11 +119,12 @@ async function callMacro(name, options = {}) {
       if (!Array.isArray(tokens)) {
         throw new Error("A macro ListTokens não retornou um array JSON.");
       }
+
       renderTokens(tokens);
       setStatus(`${tokens.length} token(s) encontrados no mapa atual.`);
     } catch (error) {
       console.error(error);
-      layersElement.replaceChildren();
+      tokensElement.replaceChildren();
       setStatus(`Erro ao consultar tokens: ${error.message}`);
     } finally {
       refreshButton.disabled = false;
