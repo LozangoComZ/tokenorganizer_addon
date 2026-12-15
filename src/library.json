@@ -1,11 +1,11 @@
 {
   "name": "Lozango's Token Organizer",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "authors": [
     "Prototype"
   ],
   "namespace": "com.lozango.tokenorganizer",
-  "description": "Browse, group, rename, and manage MapTool tokens. [macro('OpenOrganizer@lib:com.lozango.tokenorganizer'): '']",
+  "description": "Browse, group, rename, and manage MapTool tokens.",
   "shortDescription": "Browse and organize tokens",
   "allowsUriAccess": true,
   "readMeFile": "README.md"

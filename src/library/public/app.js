@@ -361,13 +361,26 @@
       return;
     }
 
-    const groupId = `group-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const nextGroups = groups
-      .map(group => ({
+    const existingGroup = groups.find(group => group.name === name);
+    const selectedIds = new Set(tokenIds);
+    let nextGroups = groups.map(group => {
+      if (existingGroup && group.id === existingGroup.id) {
+        return {
+          ...group,
+          tokenIds: [...new Set([...group.tokenIds, ...tokenIds])]
+        };
+      }
+
+      return {
         ...group,
-        tokenIds: group.tokenIds.filter(tokenId => !selectedTokenIds.has(tokenId))
-      }))
-      .concat({ id: groupId, name, tokenIds, hidden: false });
+        tokenIds: group.tokenIds.filter(tokenId => !selectedIds.has(tokenId))
+      };
+    });
+
+    if (!existingGroup) {
+      const groupId = `group-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      nextGroups = nextGroups.concat({ id: groupId, name, tokenIds, hidden: false });
+    }
 
     try {
       await saveGroups(nextGroups);
@@ -380,7 +393,14 @@
     groupNameInput.value = "";
     groupForm.hidden = true;
     render();
-    setStatus(`Group "${name}" created with ${tokenIds.length} ${tokenIds.length === 1 ? "token" : "tokens"}.`);
+    if (!existingGroup) {
+      setStatus(`Group "${name}" created with ${tokenIds.length} ${tokenIds.length === 1 ? "token" : "tokens"}.`);
+    } else {
+      const addedCount = tokenIds.filter(tokenId => !existingGroup.tokenIds.includes(tokenId)).length;
+      setStatus(addedCount > 0
+        ? `Added ${addedCount} ${addedCount === 1 ? "token" : "tokens"} to existing group "${name}".`
+        : `The selected tokens are already in group "${name}".`);
+    }
   }
 
   function getOperationStatus(action, successes, failures) {

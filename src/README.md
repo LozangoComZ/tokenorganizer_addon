@@ -8,7 +8,8 @@ Protótipo mínimo de uma Add-on Library para MapTool.
 - Exibe **TOKENS** e os grupos em uma lista vertical; cada cabeçalho expande ou recolhe os tokens abaixo dele.
 - Mantém seleção interna: clique seleciona, Ctrl adiciona e Shift seleciona um intervalo.
 - Um clique em um token também chama a macro `SelectToken` para selecioná-lo no editor.
-- Cria e exclui grupos nomeados; ao excluir um grupo, seus tokens voltam para **TOKENS**.
+- Cria e exclui grupos nomeados; agrupar com um nome existente mescla os tokens nesse grupo sem duplicatas.
+- Ao excluir um grupo, seus tokens voltam para **TOKENS**.
 - Permite ocultar ou exibir os tokens de cada grupo.
 - Apaga os tokens selecionados e renomeia os selecionados com o mesmo nome informado.
 - Guarda os grupos como propriedade da Add-on Library na campanha e recupera os dados em cada atualização.
@@ -41,9 +42,10 @@ Se a macro não for encontrada, confirme que a biblioteca foi adicionada à camp
 2. Execute **Atualizar**.
 3. Selecione alguns tokens e crie um grupo com nome.
 4. Confira se os tokens agrupados aparecem abaixo do botão do grupo e não abaixo de **TOKENS**.
-5. Clique no botão do grupo para recolher e expandir seus tokens; exclua o grupo e confira se voltaram para **TOKENS**.
-6. Selecione tokens, renomeie-os para o mesmo nome e depois apague-os usando os botões da interface.
-7. Remova um token no mapa, atualize a interface e confirme que seu ID foi removido do grupo.
+5. Selecione outros tokens e crie um grupo com o mesmo nome; confira que foram mesclados sem duplicatas.
+6. Clique no botão do grupo para recolher e expandir seus tokens; exclua o grupo e confira se voltaram para **TOKENS**.
+7. Selecione tokens, renomeie-os para o mesmo nome e depois apague-os usando os botões da interface.
+8. Remova um token no mapa, atualize a interface e confirme que seu ID foi removido do grupo.
 
 ## Limitação importante da seleção
 
