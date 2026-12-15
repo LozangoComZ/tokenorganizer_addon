@@ -8,9 +8,14 @@
   const statusElement = document.getElementById("status");
   const refreshButton = document.getElementById("refresh");
   const groupSelectedButton = document.getElementById("group-selected");
+  const deleteSelectedButton = document.getElementById("delete-selected");
+  const renameSelectedButton = document.getElementById("rename-selected");
   const groupForm = document.getElementById("group-form");
   const groupNameInput = document.getElementById("group-name");
   const cancelGroupButton = document.getElementById("cancel-group");
+  const renameForm = document.getElementById("rename-form");
+  const renameNameInput = document.getElementById("rename-name");
+  const cancelRenameButton = document.getElementById("cancel-rename");
   const selectedTokenIds = new Set();
   const tokenButtons = new Map();
   let groups = [];
@@ -20,12 +25,20 @@
   let selectionAnchorId = null;
   let groupLoadError = null;
   let groupSaveError = null;
+  let tokenActionInProgress = false;
 
   function setStatus(message) {
     const storageError = groupSaveError || groupLoadError;
     statusElement.textContent = storageError
       ? `${message} Erro ao acessar os grupos salvos: ${storageError.message}`
       : message;
+  }
+
+  function updateSelectionActions() {
+    const disabled = selectedTokenIds.size === 0 || tokenActionInProgress;
+    groupSelectedButton.disabled = disabled;
+    deleteSelectedButton.disabled = disabled;
+    renameSelectedButton.disabled = disabled;
   }
 
   async function callMacro(name, options = {}) {
@@ -107,7 +120,7 @@
       button.classList.toggle("selected", selected);
       button.setAttribute("aria-pressed", String(selected));
     }
-    groupSelectedButton.disabled = selectedTokenIds.size === 0;
+    updateSelectionActions();
     setStatus(`${selectedTokenIds.size} token(s) selecionado(s) na lista interna.`);
   }
 
@@ -262,7 +275,7 @@
       );
     }
 
-    groupSelectedButton.disabled = selectedTokenIds.size === 0;
+    updateSelectionActions();
   }
 
   function deleteGroup(groupId) {
@@ -329,6 +342,123 @@
     setStatus(`Grupo "${name}" criado com ${tokenIds.length} token(s).`);
   }
 
+  function getOperationStatus(action, successes, failures) {
+    let message = `${successes} token(s) ${action}.`;
+    if (failures.length > 0) {
+      const details = failures
+        .map(({ token, error }) => `${token.name || token.id}: ${error.message}`)
+        .join("; ");
+      message += ` Falha em ${failures.length}: ${details}`;
+    }
+    return message;
+  }
+
+  async function deleteSelectedTokens() {
+    if (tokenActionInProgress) {
+      return;
+    }
+
+    const tokens = currentTokens.filter(token => selectedTokenIds.has(token.id));
+    if (tokens.length === 0) {
+      return;
+    }
+
+    tokenActionInProgress = true;
+    updateSelectionActions();
+    setStatus(`Apagando ${tokens.length} token(s)...`);
+
+    const deletedIds = new Set();
+    const failures = [];
+    for (const token of tokens) {
+      try {
+        await callMacro("RemoveToken", {
+          method: "POST",
+          body: token.id
+        });
+        deletedIds.add(token.id);
+      } catch (error) {
+        console.error(error);
+        failures.push({ token, error });
+      }
+    }
+
+    if (deletedIds.size > 0) {
+      currentTokens = currentTokens.filter(token => !deletedIds.has(token.id));
+      for (const tokenId of deletedIds) {
+        selectedTokenIds.delete(tokenId);
+      }
+      if (deletedIds.has(selectionAnchorId)) {
+        selectionAnchorId = null;
+      }
+
+      const nextGroups = groups.map(group => ({
+        ...group,
+        tokenIds: group.tokenIds.filter(tokenId => !deletedIds.has(tokenId))
+      }));
+      if (nextGroups.some((group, index) =>
+        group.tokenIds.length !== groups[index].tokenIds.length
+      )) {
+        saveGroups(nextGroups);
+      }
+      renderGroupsList();
+    }
+
+    tokenActionInProgress = false;
+    updateSelectionActions();
+    setStatus(getOperationStatus("apagado(s)", deletedIds.size, failures));
+  }
+
+  async function renameSelectedTokens() {
+    if (tokenActionInProgress) {
+      return;
+    }
+
+    const name = renameNameInput.value.trim();
+    if (!name) {
+      setStatus("Informe o novo nome dos tokens selecionados.");
+      renameNameInput.focus();
+      return;
+    }
+
+    const tokens = currentTokens.filter(token => selectedTokenIds.has(token.id));
+    if (tokens.length === 0) {
+      return;
+    }
+
+    tokenActionInProgress = true;
+    updateSelectionActions();
+    setStatus(`Renomeando ${tokens.length} token(s)...`);
+
+    const renamedIds = new Set();
+    const failures = [];
+    for (const token of tokens) {
+      try {
+        await callMacro("RenameToken", {
+          method: "POST",
+          body: JSON.stringify({ id: token.id, name })
+        });
+        renamedIds.add(token.id);
+      } catch (error) {
+        console.error(error);
+        failures.push({ token, error });
+      }
+    }
+
+    if (renamedIds.size > 0) {
+      currentTokens = currentTokens.map(token =>
+        renamedIds.has(token.id) ? { ...token, name } : token
+      );
+      renderGroupsList();
+    }
+
+    renameForm.hidden = true;
+    renameNameInput.value = "";
+    tokenActionInProgress = false;
+    updateSelectionActions();
+    const message = getOperationStatus(`renomeado(s) para "${name}"`, renamedIds.size, failures);
+    setStatus(message);
+  }
+
   function render(tokens) {
     if (tokens) {
       currentTokens = tokens;
@@ -388,9 +518,26 @@
     event.preventDefault();
     createGroup();
   });
+  deleteSelectedButton.addEventListener("click", deleteSelectedTokens);
+  renameSelectedButton.addEventListener("click", () => {
+    if (selectedTokenIds.size === 0 || tokenActionInProgress) {
+      return;
+    }
+    renameNameInput.value = "";
+    renameForm.hidden = false;
+    renameNameInput.focus();
+  });
+  renameForm.addEventListener("submit", event => {
+    event.preventDefault();
+    renameSelectedTokens();
+  });
   cancelGroupButton.addEventListener("click", () => {
     groupForm.hidden = true;
     groupNameInput.value = "";
+  });
+  cancelRenameButton.addEventListener("click", () => {
+    renameForm.hidden = true;
+    renameNameInput.value = "";
   });
   refreshButton.addEventListener("click", refresh);
 

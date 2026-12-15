@@ -17,13 +17,21 @@
 
   <div id="status" role="status">Carregando tokens…</div>
   <div class="group-toolbar">
-    <button id="group-selected" type="button" disabled>Agrupar selecionados</button>
+    <button id="group-selected" type="button" disabled>Agrupar</button>
+    <button id="delete-selected" type="button" disabled>Apagar</button>
+    <button id="rename-selected" type="button" disabled>Renomear</button>
   </div>
   <form id="group-form" hidden>
     <label for="group-name">Nome do grupo</label>
     <input id="group-name" name="group-name" type="text" maxlength="80" required>
     <button id="create-group" type="submit">Criar grupo</button>
     <button id="cancel-group" type="button">Cancelar</button>
+  </form>
+  <form id="rename-form" hidden>
+    <label for="rename-name">Novo nome para os tokens selecionados</label>
+    <input id="rename-name" name="rename-name" type="text" maxlength="80" required>
+    <button id="apply-rename" type="submit">Renomear tokens</button>
+    <button id="cancel-rename" type="button">Cancelar</button>
   </form>
   <main id="groups-list" aria-label="Tokens e grupos"></main>
   <footer>

@@ -35,22 +35,39 @@ button {
 }
 .group-toolbar {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 8px;
 }
 #group-selected,
+#delete-selected,
+#rename-selected,
 #group-form button,
+#rename-form button,
 .group-button {
   background: #303746;
   border: 1px solid #4a5568;
   border-radius: 6px;
   padding: 7px 10px;
 }
-#group-selected:disabled {
+#group-selected:disabled,
+#delete-selected:disabled,
+#rename-selected:disabled {
   opacity: .5;
   cursor: not-allowed;
 }
-#group-form {
+#delete-selected {
+  color: #f0c4c4;
+  background: #3a292e;
+  border-color: #67424a;
+}
+#delete-selected:not(:disabled):hover {
+  background: #51343b;
+  border-color: #a15e6a;
+}
+#group-form,
+#rename-form {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -61,8 +78,10 @@ button {
   border-radius: 6px;
   background: #202630;
 }
-#group-form[hidden] { display: none; }
-#group-name {
+#group-form[hidden],
+#rename-form[hidden] { display: none; }
+#group-name,
+#rename-name {
   flex: 1;
   min-width: 120px;
   color: inherit;
